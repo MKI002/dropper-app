@@ -1,0 +1,8 @@
+@font-face{font-family:Inter;src:url(fonts/inter-latin-wght-normal.woff2) format("woff2");font-weight:100 900}
+@font-face{font-family:Mono;src:url(fonts/jetbrains-mono-latin-wght-normal.woff2) format("woff2");font-weight:100 800}
+:root{--bg:#000;--surface:#1c1c1e;--surface-2:#2c2c2e;--surface-3:#3a3a3c;--sep:rgba(84,84,88,.5);--text:#f5f5f7;--text-2:rgba(235,235,245,.62);--text-3:rgba(235,235,245,.34);
+--accent:#9a5cff;--accent-text:#b38cff;--accent-tint:rgba(154,92,255,.18);--green:#30d158;--red:#ff453a;--orange:#ff9f0a;--blue:#0a84ff}
+*{box-sizing:border-box}
+html,body{margin:0;background:transparent}
+body{font:16px/1.5 Inter,sans-serif;color:var(--text);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.canvas{position:relative;overflow:hidden;background:var(--bg);border-radius:22px}

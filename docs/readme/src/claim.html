@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<style>
+.canvas{width:1200px;height:560px}
+.node{position:absolute;top:214px;width:150px;height:132px;border-radius:20px;background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-weight:650;font-size:17px;letter-spacing:-.01em}
+.node small{font-weight:450;font-size:13px;color:var(--text-2)}
+.from{left:48px}.to{left:1002px}
+.to{background:rgba(48,209,88,.14);color:#7be495}
+.disc{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
+.from .disc{background:var(--accent-tint)}.to .disc{background:rgba(48,209,88,.2)}
+svg.wires{position:absolute;left:0;top:0}
+.lane{position:absolute;left:300px;width:600px;height:108px;border-radius:18px;background:var(--surface);padding:16px 22px 0 74px}
+.lane b{display:block;font-weight:650;font-size:18px;letter-spacing:-.012em}
+.lane span{display:block;margin-top:3px;font-size:14.5px;line-height:1.42;color:var(--text-2)}
+.lane i{position:absolute;left:20px;top:20px;width:36px;height:36px;border-radius:50%;background:var(--accent-tint);color:var(--accent-text);font-style:normal;font-weight:700;font-size:16px;display:grid;place-items:center}
+.lane em{font-style:normal;color:var(--text);font-weight:550}
+.l1{top:34px}.l2{top:162px}.l3{top:290px}.l4{top:418px}
+</style>
+<div class="canvas" id="c">
+  <svg class="wires" width="1200" height="560" fill="none" stroke-width="2" stroke-linecap="round">
+    <g stroke="rgba(154,92,255,.55)">
+      <path d="M198 262 C250 262 250 88 300 88"/><path d="M198 274 C250 274 250 216 300 216"/>
+      <path d="M198 286 C250 286 250 344 300 344"/><path d="M198 298 C250 298 250 472 300 472"/>
+    </g>
+    <g stroke="rgba(48,209,88,.55)">
+      <path d="M900 88 C952 88 952 262 1002 262"/><path d="M900 216 C952 216 952 274 1002 274"/>
+      <path d="M900 344 C952 344 952 286 1002 286"/><path d="M900 472 C952 472 952 298 1002 298"/>
+    </g>
+  </svg>
+  <div class="node from"><div class="disc"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#b38cff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>Drop finished<small>minutes watched</small></div>
+  <div class="node to"><div class="disc"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#30d158" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>Claimed<small style="color:rgba(123,228,149,.7)">in your inventory</small></div>
+  <div class="lane l1"><i>1</i><b>Twitch says so</b><span>The real-time event arrives with a claim ID and the drop is claimed <em>that second</em>.</span></div>
+  <div class="lane l2"><i>2</i><b>Dropper counts along</b><span><em>Every minute</em> it reads the progress itself. At 100 % it claims, event or no event.</span></div>
+  <div class="lane l3"><i>3</i><b>The sweep</b><span><em>Every 5 minutes</em> the whole inventory is read. Whatever is finished and unclaimed is taken, also from ended campaigns and other devices.</span></div>
+  <div class="lane l4"><i>4</i><b>The second try</b><span>A failed claim is retried with a fallback ID, and a refused one <em>after 5, 10, 20, 40 and then every 60 minutes</em>.</span></div>
+</div>

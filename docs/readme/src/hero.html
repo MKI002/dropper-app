@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<style>
+.canvas{width:1200px;height:720px}
+.wash{position:absolute;width:1100px;height:900px;left:50px;top:-560px;border-radius:50%;background:radial-gradient(closest-side,rgba(154,92,255,.3),transparent)}
+.brand{position:absolute;left:0;right:0;top:52px;display:flex;justify-content:center;align-items:center;gap:9px;font-weight:650;font-size:23px;letter-spacing:-.02em}
+.brand img{width:34px;height:34px}
+h1{position:absolute;left:0;right:0;top:108px;margin:0;text-align:center;font-weight:700;font-size:70px;line-height:1.02;letter-spacing:-.045em}
+h1 em{font-style:normal;color:var(--accent-text)}
+.sub{position:absolute;left:0;right:0;top:204px;text-align:center;font-size:20px;color:var(--text-2);letter-spacing:-.008em}
+.sub b{color:var(--text);font-weight:550}
+.win{position:absolute;left:92px;top:292px;width:940px;border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,.13);box-shadow:0 40px 120px rgba(0,0,0,.8)}
+.win img{display:block;width:100%}
+.phone{position:absolute;left:880px;top:330px;width:236px;border-radius:38px;padding:7px;background:#1c1c1e;border:1px solid rgba(255,255,255,.16);box-shadow:0 40px 110px rgba(0,0,0,.9),-24px 0 60px rgba(0,0,0,.6)}
+.phone img{display:block;width:100%;border-radius:31px}
+.fade{position:absolute;left:0;right:0;bottom:0;height:150px;background:linear-gradient(to bottom,transparent,rgba(0,0,0,.94))}
+</style>
+<div class="canvas" id="c">
+  <i class="wash"></i>
+  <div class="brand"><img src="logo.svg">Dropper</div>
+  <h1>Every Twitch drop, <em>claimed.</em></h1>
+  <div class="sub">It finds the stream, watches it for you and collects the reward. <b>On your own server.</b></div>
+  <div class="win"><img src="raw/window-overview.png"></div>
+  <div class="phone"><img src="raw/phone-overview.png"></div>
+  <div class="fade"></div>
+</div>

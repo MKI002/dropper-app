@@ -1,170 +1,236 @@
-# Dropper
+<p align="center">
+  <a href="https://mki002.github.io/dropper-app/demo/">
+    <img src="docs/readme/hero.png" width="100%" alt="Dropper. Jeder Twitch-Drop, abgeholt. Findet den Stream, schaut ihn für dich und holt die Belohnung ab, auf deinem eigenen Server.">
+  </a>
+</p>
 
-_Die Neuauflage von TwitchCPM._ · [English](README.md) · [Live-Demo](https://mki002.github.io/dropper-app/demo/)
+<p align="center">
+  <a href="https://mki002.github.io/dropper-app/demo/"><b>Live-Demo ausprobieren</b></a>
+  &nbsp;·&nbsp; <a href="#installation">Installation</a>
+  &nbsp;·&nbsp; <a href="#vier-wege-zum-drop">So wird abgeholt</a>
+  &nbsp;·&nbsp; <a href="docs/how-it-works.md">Unter der Haube</a>
+  &nbsp;·&nbsp; <a href="README.md">English</a>
+</p>
 
-Farmt Twitch-Drops automatisch in einem Docker-Container: findet selbst Channels, die gerade Drops aktiv haben, schaut sie im Hintergrund (ohne Video herunterzuladen) und holt fertige Drops zuverlässig ab. Alles wird über ein WebUI gesteuert, eine Config-Datei muss nicht mehr bearbeitet werden.
+**Dropper** sammelt Twitch-Drops für dich. Es weiß, welche Kampagnen laufen, findet einen
+Live-Channel, der die gewünschte Kampagne wirklich anbietet, schaut ihn im Hintergrund, ohne
+Video herunterzuladen, und holt jede Belohnung ab, sobald die Minuten erreicht sind.
 
-## Was es kann
+Das Ganze ist ein kleiner Docker-Container mit einer Weboberfläche auf Port 8080. Du meldest
+dich an wie an einem Fernseher, mit einem Code auf twitch.tv. Dropper sieht dein Passwort also
+nie, und eine Config-Datei muss niemand bearbeiten.
 
-- **Automatische Channel-Suche:** kennt alle laufenden Drop-Kampagnen (siehe [Woher die Kampagnen kommen](#woher-die-kampagnen-kommen)), durchsucht pro Spiel das Twitch-Verzeichnis nach Streams mit aktivierten Drops und fragt bei jedem Channel nach, welche Kampagnen dort *tatsächlich gerade* laufen. Kampagnen mit festen Channel-Listen werden direkt über diese Channels abgearbeitet.
-- **Neue Channels dynamisch:** bei jedem Neuladen (Standard alle 30 Minuten und genau zum Start/Ende einer Kampagne) werden neue Channels und neue Kampagnen automatisch übernommen. Geht ein Stream offline, wechselt das Spiel oder kommt kein Fortschritt mehr, wird sofort auf den nächsten passenden Channel gewechselt.
-- **Zuverlässiges Claimen:** alles, was abgeholt werden kann, wird automatisch abgeholt (abschaltbar), über mehrere unabhängige Wege, siehe unten.
-- **WebUI** auf Port 8080, schlicht und dunkel, in 12 Sprachen (Englisch als Standard, außerdem Deutsch, Spanisch, Französisch, Italienisch, Portugiesisch, Polnisch, Türkisch, Russisch, Japanisch, Koreanisch, Chinesisch), auch am Handy bedienbar:
-  - *Übersicht:* was gerade geschaut wird und warum genau dieser Channel, Fortschritt des aktuellen Drops, Warteschlange, zuletzt geholte Drops.
-  - *Drops:* jeder einzelne Drop mit Status (bereit, fehlgeschlagen, läuft, abgeholt, gesperrt, demnächst, beendet), Fortschritt und Abholen-Knopf; bei Fehlern der Grund, ein Link zum Verknüpfen und ein neuer Versuch. Dazu der komplette Claim-Verlauf und die Sammlung aller Belohnungen.
-  - *Kampagnen:* alle Kampagnen mit Filter nach Spiel, Status, Belohnungsart (Item/Badge/Emote) und verknüpftem Account. Pro Kampagne ein Schalter zum An-/Abschalten, pro Spiel „Priorisieren" und „Ausschließen", und der Grund, warum eine Kampagne gerade übersprungen wird.
-  - *Channels:* alle gefundenen Live-Channels mit ihren Drop-Kampagnen; manuell schauen, bevorzugen oder sperren.
-  - *Statistiken:* Watchtime pro Tag, pro Spiel und pro Channel, Claims inklusive fehlgeschlagener Versuche, Kanalpunkte.
-  - *Einstellungen:* alles, was früher in der Config stand, wirkt sofort ohne Neustart. Die Prioritätsliste nimmt jedes Spiel auf, auch eins ohne laufende Kampagne ([Spiele beobachten](#spiele-beobachten)), lässt sich per Pfeil sortieren und zeigt pro Spiel den Stand; „Priorisieren“ auf einer Kampagne setzt das Spiel ganz nach oben. Dazu die Benachrichtigungen.
-  - *Log:* Live-Log mit Filter.
-  - `Strg+K` öffnet die Schnellaktionen, `1` bis `7` wechseln die Seiten.
-- **Extras:** Kanalpunkte-Bonus automatisch abholen, [Discord-/Webhook-Benachrichtigungen](#benachrichtigungen) mit wählbaren Ereignissen, optionaler Passwortschutz fürs WebUI, Proxy-Unterstützung.
+<p align="center">
+  <img src="docs/readme/tour.gif" width="100%" alt="Ein Rundgang durch Dropper: Übersicht, Drops mit einem abgelehnten Claim, Kampagnen, Live-Channels und Statistik.">
+</p>
 
-## Start
+<sub>Siebzehn Sekunden der echten Weboberfläche. Alle Spiele, Channels und Streams auf dieser Seite sind erfunden; es ist dieselbe Simulation, die in der <a href="https://mki002.github.io/dropper-app/demo/">Live-Demo</a> in deinem Browser läuft. Die Bilder zeigen die englische Oberfläche, Deutsch ist eine von 12 Sprachen.</sub>
+
+## Es sucht den Channel aus und sagt, warum
+
+Dropper durchsucht pro Spiel das Twitch-Verzeichnis nach Streams mit aktivierten Drops und
+fragt dann für jeden einzelnen bei Twitch nach, welche Kampagnen dort gerade laufen. Ein Stream
+mit dem richtigen Spiel und der falschen Kampagne wird nicht geschaut. Kampagnen, die nur auf
+bestimmten Channels zählen, werden genau dort gefarmt.
+
+![Live-Channels mit Zuschauern, den Kampagnen, die Twitch dort meldet, und wie sie gefunden wurden](docs/readme/channels.png)
+
+Geht ein Stream offline, wechselt er das Spiel oder kommt 12 Minuten lang kein Fortschritt,
+nimmt Dropper den nächsten. Die Übersicht zeigt immer, nach welcher Regel der aktuelle Channel
+gewählt wurde, und jeden Channel kannst du von Hand schauen, bevorzugen oder sperren.
+
+## Vier Wege zum Drop
+
+Die meisten Miner verlieren Drops, weil sie auf eine einzige Nachricht von Twitch warten:
+„fertig“. Kommt sie nicht an oder scheitert der eine Aufruf danach, bleibt der Drop liegen, bis
+die Kampagne vorbei ist. Dropper hängt nicht an einem einzelnen Weg.
+
+![Ein fertiger Drop wird über vier unabhängige Wege abgeholt: das Echtzeit-Event, eine Abfrage jede Minute, ein Inventar-Check alle fünf Minuten und Wiederholungen](docs/readme/claim.png)
+
+Der Claim-Verlauf zeigt, welcher Weg welche Belohnung geholt hat.
+
+![Claim-Verlauf mit dem Weg, über den jeder Drop geholt wurde, daneben die Sammlung der Belohnungen](docs/readme/history.png)
+
+<p align="center">
+  <img src="docs/readme/claim.gif" width="100%" alt="Der Ring des aktuellen Drops schließt sich bei 100 %, der Drop wird abgeholt und Dropper beginnt mit dem nächsten.">
+</p>
+
+## Wenn Twitch ablehnt, siehst du den Grund
+
+Ein Ingame-Item kann nur an einen Spiel-Account geliefert werden, der mit deinem Twitch-Account
+verknüpft ist. Fehlt die Verknüpfung, lehnt Twitch das Abholen ab. Dropper zeigt den Grund in
+Twitchs eigenen Worten, einen Link zum Verknüpfen und einen Knopf für einen neuen Versuch. Es
+probiert es von selbst weiter, und sofort, sobald der Account verknüpft ist.
+
+![Drei Drops: einer läuft, bei einem hat Twitch das Abholen abgelehnt, mit Grund und Link zum Beheben, einer ist noch nicht begonnen](docs/readme/drops.png)
+
+## Deine Reihenfolge, nicht die von Twitch
+
+Spiele, die dir wichtig sind, kommen auf die Prioritätsliste und werden zuerst gefarmt, von
+oben nach unten. Ein Spiel darf auf der Liste stehen, bevor es Drops hat: Dropper schaut weiter
+nach und legt los, sobald die ersten Channels eine Kampagne anbieten. Der Rest läuft nach „endet
+zuerst“ oder wird übersprungen, wenn du nur deine Liste willst.
+
+<p align="center">
+  <img src="docs/readme/priority.png" width="49%" alt="Die Prioritätsliste mit einem Spiel, das gefarmt wird, und einem, das auf eine Kampagne wartet, darunter die Reihenfolge für den Rest">
+  <img src="docs/readme/notify.png" width="49%" alt="Benachrichtigungen: eine Webhook-URL und ein Schalter für jede Art von Nachricht">
+</p>
+
+Jede Kampagne hat ihren eigenen Schalter, und jedes Spiel lässt sich auf seiner Karte
+priorisieren oder ausschließen. Eine übersprungene Kampagne nennt den Grund.
+
+![Zwei Kampagnen mit ihren Drops, Fortschritt, Restzeit und Zahl der Live-Channels](docs/readme/campaigns.png)
+
+## Es meldet sich, wenn du willst
+
+Discord-Webhook eintragen (oder eine andere URL, die dann JSON bekommt) und auswählen, was eine
+Nachricht wert ist: Drop abgeholt, Abholen fehlgeschlagen, Kampagne abgeschlossen, ein Spiel
+von deiner Liste hat Drops bekommen, die Twitch-Anmeldung ist abgelaufen. Was kurz nacheinander
+passiert, kommt als eine Nachricht. Bei Discord kannst du dem Absender einen eigenen Namen und
+ein eigenes Bild geben.
+
+## Und der Rest
+
+Watchtime pro Tag, pro Spiel und pro Channel, jeder Claim samt Fehlversuchen und die nebenbei
+eingesammelten Kanalpunkte.
+
+![Statistik: Watchtime, abgeholte Drops, fehlgeschlagene Claims und Kanalpunkte, dazu ein Balken pro Tag](docs/readme/stats.png)
+
+Die Oberfläche gibt es in 12 Sprachen (Englisch, Deutsch, Spanisch, Französisch, Italienisch,
+Portugiesisch, Polnisch, Türkisch, Russisch, Japanisch, Koreanisch, Chinesisch), und sie passt
+aufs Handy. `Strg+K` öffnet die Schnellaktionen, `1` bis `7` wechseln die Seiten.
+
+![Drops, Übersicht und Kampagnen auf dem Handy](docs/readme/phones.png)
+
+## Installation
+
+Das Image heißt `ghcr.io/mki002/dropper-app:latest` und läuft auf amd64 und arm64, also auch
+auf einem Raspberry Pi. Es braucht einen Port und einen Datenordner.
+
+**Docker Compose:**
+
+```yaml
+services:
+  dropper:
+    image: ghcr.io/mki002/dropper-app:latest
+    container_name: Dropper
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data
+```
 
 ```bash
-git clone https://github.com/MKI002/dropper-app.git
-cd dropper-app
+docker compose up -d
+```
+
+**Oder docker run:**
+
+```bash
+docker run -d --name Dropper --restart unless-stopped \
+  -p 8080:8080 -v "$(pwd)/data:/data" \
+  ghcr.io/mki002/dropper-app:latest
+```
+
+Dann `http://dein-server:8080` öffnen. Dropper zeigt einen achtstelligen Code: auf
+<https://www.twitch.tv/activate> eingeben, und es geht los. Die Anmeldung liegt in
+`data/auth.json` und überlebt Neustarts.
+
+| Einstellung | Was sie ist | Standard |
+| --- | --- | --- |
+| Port `8080` | Die Weboberfläche. Mit `PORT` änderbar. | |
+| Volume `/data` | Anmeldung, Einstellungen (`settings.json`) und Statistik (`stats.db`). | |
+| `WEBUI_PASSWORD` | Wenn gesetzt, fragt die Weboberfläche danach. Der Benutzername ist `WEBUI_USER`. | leer, `admin` |
+| `PUID` / `PGID` | User und Gruppe, denen die Dateien in `/data` gehören. Auf Unraid `99` / `100`. | `1000` |
+| `TZ` | Zeitzone für das Log. | |
+| `LOG_LEVEL` | `DEBUG`, wenn etwas genauer angesehen werden muss. | `INFO` |
+
+Der Container startet nur als root, um `/data` an `PUID:PGID` zu übergeben, und läuft dann als
+dieser User. Alles andere stellst du in der Weboberfläche ein, es wirkt ohne Neustart.
+
+<details>
+<summary><b>Unraid</b></summary>
+
+[`unraid/dropper.xml`](unraid/dropper.xml) nach
+`\\<server>\flash\config\plugins\dockerMan\templates-user\` kopieren. Danach steht *Dropper*
+unter *Docker → Add Container* im Feld *Template*, und alles ist vorausgefüllt. Oder von Hand
+ausfüllen:
+
+| Feld | Wert |
+| --- | --- |
+| Name | `Dropper` |
+| Repository | `ghcr.io/mki002/dropper-app:latest` |
+| WebUI (unter *Show more settings*) | `http://[IP]:[PORT:8080]/` |
+| Icon URL | `https://raw.githubusercontent.com/MKI002/dropper-app/main/unraid/icon.png` |
+| Port | Container `8080`, Host `8080` |
+| Path | Container `/data`, Host `/mnt/user/appdata/dropper` |
+| Variablen | `PUID` = `99`, `PGID` = `100`, optional `WEBUI_PASSWORD` |
+
+*Apply*, dann im Docker-Tab auf das Icon klicken, *WebUI* wählen und den Login-Code auf
+twitch.tv/activate eingeben.
+
+</details>
+
+<details>
+<summary><b>Umstieg von PurpleRain</b></summary>
+
+Dropper ist der neue Name von PurpleRain. Login, Einstellungen und Statistik bleiben erhalten.
+
+- **Unraid:** den bestehenden Container bearbeiten, bei **Repository**
+  `ghcr.io/mki002/dropper-app:latest` eintragen und *Apply*. Der Pfad
+  `/mnt/user/appdata/purplerain` kann bleiben.
+- **Compose oder docker run:** das Image auf `ghcr.io/mki002/dropper-app:latest` ändern, das
+  `/data`-Volume bleibt.
+- Die alten Variablen `PURPLERAIN_DATA` und `PURPLERAIN_PROXY` funktionieren weiter. Die neuen
+  heißen `DROPPER_DATA` und `DROPPER_PROXY`.
+
+</details>
+
+<details>
+<summary><b>Image selbst bauen</b></summary>
+
+```bash
+git clone https://github.com/MKI002/dropper-app.git && cd dropper-app
 docker compose up -d --build
 ```
 
-Dann `http://<server>:8080` öffnen. Beim ersten Start zeigt Dropper einen 8-stelligen Code. Diesen auf <https://www.twitch.tv/activate> eingeben, fertig. Die Anmeldung wird in `./data/auth.json` gespeichert und überlebt Neustarts.
+</details>
 
-Ohne Compose:
+## Vor der Installation
 
-```bash
-docker build -t dropper .
-docker run -d --name Dropper -p 8080:8080 -v $(pwd)/data:/data --restart unless-stopped dropper
-```
+- Twitch bietet dafür keinen offiziellen Weg. Dropper meldet sich als TV-App an und benutzt
+  dieselbe unveröffentlichte Schnittstelle wie Twitchs eigene Apps. Twitch kann sie jeden Tag
+  ändern, und automatisches Schauen kann gegen die Nutzungsbedingungen verstoßen. Es ist dein
+  Account und dein Risiko.
+- Ein Twitch-Account pro Container.
+- Ein Channel zur selben Zeit. Twitch zählt Drop-Fortschritt pro Account nur für einen Stream,
+  mehrere gleichzeitig brächten nichts.
+- Ingame-Items brauchen den auf Twitch verknüpften Spiel-Account. Dropper sagt dir, wenn einer
+  fehlt, verknüpfen kannst nur du.
+- Seit September 2026 gibt Twitch die vollständige Kampagnenliste nicht mehr an Apps heraus.
+  Dropper liest sie stattdessen aus dem öffentlichen Katalog von
+  [ttvdrops](https://ttvdrops.lovinator.space/). Ist der Katalog nicht erreichbar, sieht Dropper
+  weiterhin die Kampagnen, die du schon begonnen hast, und die Spiele auf deiner Prioritätsliste,
+  aber sonst nichts, bis er wieder da ist.
+- Die Weboberfläche hat keinen Login, solange `WEBUI_PASSWORD` nicht gesetzt ist. Port 8080
+  bleibt im Heimnetz, von außen über Tailscale oder WireGuard.
 
-Fertige Images (amd64 und arm64) baut eine GitHub Action bei jedem Push auf `main` nach `ghcr.io/mki002/dropper-app:latest`.
+## Unter der Haube
 
-### Unraid
+Woher die Kampagnen kommen, in welcher Reihenfolge Kampagnen und Channels gewählt werden, was
+ein Webhook bekommt und was zu tun ist, wenn Twitch seine Schnittstelle ändert, bevor Dropper
+aktualisiert wurde: [`docs/how-it-works.md`](docs/how-it-works.md) (englisch).
 
-1. *Docker → Add Container* öffnen.
-2. Ausfüllen:
-   - **Name:** `Dropper`
-   - **Repository:** `ghcr.io/mki002/dropper-app:latest`
-   - **WebUI** (unter *Show more settings*): `http://[IP]:[PORT:8080]/`
-   - **Icon URL:** `https://raw.githubusercontent.com/MKI002/dropper-app/main/unraid/icon.png`
-3. Unten über *Add another Path, Port, Variable…* hinzufügen:
-   - **Port:** Container-Port `8080`, Host-Port `8080`
-   - **Path:** Container-Pfad `/data`, Host-Pfad `/mnt/user/appdata/dropper`
-   - **Variable** `PUID` = `99` und **Variable** `PGID` = `100`
-   - optional **Variable** `WEBUI_PASSWORD`
-4. *Apply*, dann im Docker-Tab auf das Icon → *WebUI* und den Login-Code auf twitch.tv/activate eingeben.
+Python 3.12 und FastAPI, dazu eine Weboberfläche ohne Build-Schritt. Einrichtung, Tests, eine
+Karte des Codes und wie die Bilder auf dieser Seite entstehen:
+[`docs/development.md`](docs/development.md) (englisch).
 
-Schneller mit Template: [`unraid/dropper.xml`](unraid/dropper.xml) nach `\\<server>\flash\config\plugins\dockerMan\templates-user\` kopieren (Flash-Freigabe). Danach steht *Dropper* bei *Add Container* im Feld *Template* und alles ist vorausgefüllt.
+Die Twitch-Anbindung (Login als Android-TV-Client, Watch-Events, die Abfragen) orientiert sich
+am Vorgehen von [TwitchDropsMiner](https://github.com/DevilXD/TwitchDropsMiner) und
+[Twitch-Channel-Points-Miner](https://github.com/0x8fv/Twitch-Channel-Points-Miner).
 
-### Umstieg von PurpleRain
+## Lizenz
 
-Dropper ist der neue Name von PurpleRain. Login, Einstellungen und Statistik bleiben erhalten:
-
-- **Unraid:** den bestehenden Container bearbeiten, bei **Repository** `ghcr.io/mki002/dropper-app:latest` eintragen und *Apply*. Den Pfad `/mnt/user/appdata/purplerain` einfach lassen (den Container in `Dropper` umzubenennen ist optional). Alternativ den alten Container stoppen, den Ordner nach `/mnt/user/appdata/dropper` verschieben und Dropper über das Template anlegen.
-- **Compose / docker run:** das Image auf `ghcr.io/mki002/dropper-app:latest` ändern, das `/data`-Volume bleibt.
-- Die alten Variablen `PURPLERAIN_DATA` und `PURPLERAIN_PROXY` funktionieren weiter, die neuen heißen `DROPPER_DATA` und `DROPPER_PROXY`.
-
-### Rechte
-
-Der Container startet als root, gibt `/data` an `PUID:PGID` (Standard 1000:1000, Unraid 99:100) und läuft dann als dieser User.
-
-### Umgebungsvariablen
-
-| Variable | Standard | Zweck |
-|---|---|---|
-| `WEBUI_PASSWORD` | leer | Wenn gesetzt, ist das WebUI per Basic Auth geschützt |
-| `WEBUI_USER` | `admin` | Benutzername dazu |
-| `PORT` | `8080` | Port des WebUI |
-| `LOG_LEVEL` | `INFO` | `DEBUG` für Fehlersuche |
-| `TZ` | – | Zeitzone für die Logs |
-| `PUID` / `PGID` | `1000` | User/Gruppe für die Dateien in `/data` (Unraid: `99`/`100`) |
-
-Alles andere stellst du im WebUI ein. Die Werte liegen in `data/settings.json`, die Statistik in `data/stats.db` (SQLite).
-
-## Warum das Claimen jetzt zuverlässig ist
-
-Der häufigste Grund für verpasste Drops ist, dass ein Miner sich auf ein einziges Echtzeit-Event („Drop fertig") verlässt. Geht das Event verloren oder schlägt der eine Claim-Aufruf fehl, bleibt der Drop liegen. Dropper hat deshalb vier unabhängige Wege:
-
-1. **Echtzeit (PubSub):** Twitch meldet „Drop fertig" mit Claim-ID, der Drop wird sofort geholt.
-2. **Fortschritts-Abfrage:** jede Minute wird der aktuelle Drop-Fortschritt per API abgefragt; sobald die Minuten erreicht sind, wird geclaimt, auch ohne Echtzeit-Event.
-3. **Inventar-Check (Standard alle 5 Minuten):** das komplette Inventar wird gelesen und *jeder* fertige, aber nicht geholte Drop geclaimt, auch solche aus beendeten Kampagnen (bis 24 h danach) oder von anderen Geräten.
-4. **Retry mit Fallback-ID:** jeder Claim wird mit Backoff wiederholt. Ist die gemeldete Claim-ID ungültig, wird die aus User-, Kampagnen- und Drop-ID gebildete ID versucht. Fehlversuche landen in der Statistik und werden beim nächsten Inventar-Check erneut probiert.
-
-Ein vollständig geschauter, aber nicht geholter Drop gilt außerdem nicht mehr als „farmbar", damit nicht weiter sinnlos derselbe Channel geschaut wird.
-
-Lehnt Twitch das Abholen ab (typisch: Ingame-Item, aber der Spiel-Account ist nicht verknüpft), zeigt der Drops-Reiter beim Drop den Grund, einen Link zum Verknüpfen und einen Knopf für einen neuen Versuch. Automatisch wird es nach 5, 10, 20, 40 und danach alle 60 Minuten erneut probiert, nach dem Verknüpfen sofort. Wer selbst abholen will, schaltet *Einstellungen → Fertige Drops automatisch abholen* aus.
-
-## Benachrichtigungen
-
-Unter *Einstellungen → Benachrichtigungen* die Webhook-URL eintragen (in Discord: *Servereinstellungen → Integrationen → Webhooks → Webhook-URL kopieren*) und auswählen, worüber Dropper berichtet:
-
-- **Drop abgeholt**, mit Belohnung, Bild und Stand der Kampagne
-- **Abholen fehlgeschlagen**, einmal pro Drop, mit dem Grund von Twitch
-- **Kampagne abgeschlossen**, wenn alle Drops einer Kampagne geholt sind
-- **Drops für ein beobachtetes Spiel**, sobald ein Spiel von deiner Prioritätsliste eine Kampagne bekommt, auch schon bevor sie startet, mit Hinweis, falls der Spiel-Account noch verknüpft werden muss
-- **Neue Kampagne**, wenn eine gewünschte Kampagne gerade begonnen hat (standardmäßig aus)
-- **Login nötig**, wenn die Twitch-Anmeldung abgelaufen ist und das Farmen wartet
-
-Bei einer Discord-URL lassen sich darunter auch **Name** und **Profilbild** des Absenders einstellen. Ohne eigene Angaben schreibt Dropper als „Dropper“ mit seinem Icon. Weil Discord Profilbilder nur von öffentlich erreichbaren Adressen lädt, macht Dropper ein hochgeladenes Bild zum Bild des Webhooks. Ein Bild, das du in Discord selbst beim Webhook eingestellt hast, bleibt so lange, bis du in Dropper eins hochlädst.
-
-*Testnachricht senden* probiert URL, Name und Bild sofort aus, auch vor dem Speichern. Was kurz nacheinander passiert, kommt gebündelt in einer Nachricht, in der Sprache des WebUI. Andere URLs als Discord bekommen JSON mit `event`, `text` und den Details. Die URL ist ein Schlüssel zum Channel und liegt nur in `data/settings.json`.
-
-## Spiele beobachten
-
-Auf die Prioritätsliste (*Einstellungen → Prioritätsliste*) kommt jedes Spiel, auch eins, das gerade keine Drops hat, zum Beispiel Minecraft oder Sea of Thieves. Beim Tippen schlägt Dropper Spiele aus laufenden Kampagnen und aus deinem Verlauf vor und sucht den Namen bei Twitch, damit die Schreibweise stimmt und das Cover angezeigt wird. Groß-/Kleinschreibung, Akzente und Bindestriche spielen beim Abgleich keine Rolle.
-
-Jede Zeile zeigt den Stand: wird gefarmt, Platz in der Warteschlange, Kampagne startet am …, wartet auf eine Kampagne, oder *Nicht auf Twitch gefunden*, wenn es kein Spiel mit diesem Namen gibt. Spiele ohne Kampagne stehen auch im Kampagnen-Reiter unter „Wartet auf Drops“.
-
-Bei jedem Neuladen sucht Dropper für diese Spiele zusätzlich nach Streams mit aktivierten Drops. So fällt eine neue Kampagne auf, sobald die ersten Channels sie anbieten, auch wenn der Katalog sie noch nicht kennt. Gefarmt wird sie dann in der Reihenfolge der Liste, und auf Wunsch kommt eine Benachrichtigung.
-
-## Woher die Kampagnen kommen
-
-Seit September 2026 liefert Twitch die vollständige Kampagnenliste (und die Kampagnen-Details) nicht mehr an Apps aus, sondern nur noch an den Browser mit einer Integritätsprüfung. Ein Miner sieht dann nur noch die Kampagnen, die er schon angefangen hat. Dropper gleicht das so aus:
-
-1. **Katalog:** Die Liste der laufenden und kommenden Kampagnen kommt aus dem öffentlichen Katalog von [ttvdrops](https://ttvdrops.lovinator.space/) (offene Daten, CC0).
-2. **Drops pro Channel:** Für Spiele aus dem Katalog sucht Dropper Live-Channels und fragt bei Twitch nach, welche Drops dort gerade laufen. Das funktioniert weiterhin und liefert die Belohnungen, Minuten und Zeitfenster.
-3. **Inventar:** Dein Fortschritt kommt wie bisher aus deinem Twitch-Inventar.
-
-Ob ein Spiel-Account verknüpft ist, verrät Twitch für solche Kampagnen nicht. Dropper nimmt dann an, dass er verknüpft ist, und markiert die Kampagne mit „Verknüpfung unbekannt". Liefert Twitch die Liste wieder normal, wird automatisch wieder sie benutzt. Der Katalog lässt sich unter *Einstellungen → Erweitert → Kampagnen-Katalog* ändern oder mit einem leeren Feld abschalten.
-
-## Auswahl-Logik
-
-1. Kampagnen werden gefiltert: deaktivierte Kampagnen, ausgeschlossene Spiele, Whitelist-Modus, und Ingame-Items ohne verknüpften Spiel-Account fallen raus (abschaltbar). Badges und Emotes brauchen keine Verknüpfung.
-2. Sortierung: zuerst deine Prioritätsliste, danach entweder „endet zuerst" oder „am knappsten" (verbleibende Zeit geteilt durch benötigte Minuten).
-3. Für die erste Kampagne mit einem passenden Live-Channel wird geschaut. Reihenfolge der Channels: bevorzugte Channels, dann Channels aus der Kampagnen-Liste, dann nach Zuschauern. Läuft der aktuelle Channel noch für diese Kampagne, wird nicht unnötig gewechselt.
-4. Kommt 12 Minuten lang kein Fortschritt, wird der Channel 30 Minuten pausiert und der nächste genommen.
-
-Die Übersicht zeigt unter dem aktuellen Channel, warum gerade er läuft (Platz der Kampagne in der Warteschlange, wie viele Live-Channels sie anbieten und nach welcher Regel gewählt wurde). Im Channels-Reiter steht pro Channel, welche Kampagnen Twitch dort meldet und warum nicht gewünschte übersprungen werden.
-
-## Wenn Twitch etwas ändert
-
-Twitch identifiziert API-Abfragen über Hashes, die sich gelegentlich ändern. Für die wichtigsten Abfragen kennt Dropper mehrere Hashes und wechselt bei `PersistedQueryNotFound` automatisch auf den nächsten. Falls trotzdem eine Abfrage mit `PersistedQueryNotFound` scheitert, kann der neue Hash unter *Einstellungen → Erweitert → GQL-Hash-Overrides* eingetragen werden, ohne neues Image. Die Standardwerte stehen in [`dropper/constants.py`](dropper/constants.py).
-
-## Entwicklung
-
-```bash
-python -m venv .venv && . .venv/bin/activate
-pip install -r requirements-dev.txt
-pytest
-DROPPER_DATA=./data python -m dropper
-```
-
-Die API-Doku gibt es unter `/api/docs`.
-
-Aufbau:
-
-| Datei | Inhalt |
-|---|---|
-| `dropper/twitch.py` | HTTP, Device-Code-Login, GQL mit Retry und Rate-Limit |
-| `dropper/catalog.py` | Öffentlicher Kampagnen-Katalog als Ersatz für die gesperrte Twitch-Liste |
-| `dropper/models.py` | Kampagnen, Drops, Channels |
-| `dropper/selection.py` | Filter und Channel-Auswahl (ohne I/O, getestet) |
-| `dropper/miner.py` | Ablauf: Laden, Suchen, Schauen, Claimen |
-| `dropper/pubsub.py` | Echtzeit-Events |
-| `dropper/stats.py` | SQLite-Statistik |
-| `dropper/web.py` | REST-API |
-| `dropper/static/` | WebUI ohne Build-Schritt: `js/app.js` (Seiten), `js/i18n.js` (Sprachen), `js/fx.js` (Effekte), `css/app.css`, `locales/*.json` |
-
-Neue Texte kommen zuerst nach `locales/en.json` und dann in alle anderen Sprachdateien; `tests/test_locales.py` prüft, dass keine Übersetzung fehlt und Platzhalter und Pluralformen stimmen.
-
-Die Twitch-Anbindung (Login per Android-TV-Client, Watch-Events, GQL-Operationen) orientiert sich am Vorgehen von [TwitchDropsMiner](https://github.com/DevilXD/TwitchDropsMiner) und [Twitch-Channel-Points-Miner](https://github.com/0x8fv/Twitch-Channel-Points-Miner).
+Copyright © 2026 MKI002. Lizenziert unter der [GNU AGPL-3.0](LICENSE). Dropper steht in keiner
+Verbindung zu Twitch und wird von Twitch nicht unterstützt.

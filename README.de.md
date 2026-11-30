@@ -21,7 +21,7 @@ dich an wie an einem Fernseher, mit einem Code auf twitch.tv. Dropper sieht dein
 nie, und eine Config-Datei muss niemand bearbeiten.
 
 <p align="center">
-  <img src="docs/readme/tour.gif" width="100%" alt="Ein Rundgang durch Dropper: Übersicht, Drops mit einem abgelehnten Claim, Kampagnen, Live-Channels und Statistik.">
+  <img src="docs/readme/tour.webp" width="100%" alt="Ein Rundgang durch Dropper: Übersicht, Drops mit einem abgelehnten Claim, Kampagnen, Live-Channels und Statistik.">
 </p>
 
 <sub>Siebzehn Sekunden der echten Weboberfläche. Alle Spiele, Channels und Streams auf dieser Seite sind erfunden; es ist dieselbe Simulation, die in der <a href="https://mki002.github.io/dropper-app/demo/">Live-Demo</a> in deinem Browser läuft. Die Bilder zeigen die englische Oberfläche, Deutsch ist eine von 12 Sprachen.</sub>
@@ -52,7 +52,7 @@ Der Claim-Verlauf zeigt, welcher Weg welche Belohnung geholt hat.
 ![Claim-Verlauf mit dem Weg, über den jeder Drop geholt wurde, daneben die Sammlung der Belohnungen](docs/readme/history.png)
 
 <p align="center">
-  <img src="docs/readme/claim.gif" width="100%" alt="Der Ring des aktuellen Drops schließt sich bei 100 %, der Drop wird abgeholt und Dropper beginnt mit dem nächsten.">
+  <img src="docs/readme/claim.webp" width="100%" alt="Der Ring des aktuellen Drops schließt sich bei 100 %, der Drop wird abgeholt und Dropper beginnt mit dem nächsten.">
 </p>
 
 ## Wenn Twitch ablehnt, siehst du den Grund

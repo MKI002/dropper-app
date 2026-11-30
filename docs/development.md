@@ -49,8 +49,12 @@ node scripts/readme-media.cjs --stills   # pictures only
 node scripts/readme-media.cjs --clips    # the two clips only
 ```
 
-It needs Python 3, Node with Playwright and Chromium, and ffmpeg. It builds the demo site, opens
-it straight from disk (no server), crops the cards and lays out the banner, the phone line-up
-and the claim diagram from the HTML files in `docs/readme/src/`. Run it again after a change to
-the web page that the README shows. `docs/readme/social-preview.png` is the picture for
+It needs Python 3, Node with Playwright and Chromium, and ffmpeg built with libwebp. It builds the
+demo site, opens it straight from disk (no server), crops the cards and lays out the banner, the
+phone line-up and the claim diagram from the HTML files in `docs/readme/src/`. Run it again after
+a change to the web page that the README shows.
+
+The two clips are filmed at twice the window size and saved as animated WebP, 1760 pixels wide,
+so they stay sharp on a high-density screen. They are not GIFs on purpose: a GIF holds 256
+colours and turns the dark page blurry and speckled. `docs/readme/social-preview.png` is the picture for
 *Settings → General → Social preview* on GitHub.

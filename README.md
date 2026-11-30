@@ -21,7 +21,7 @@ typing a code on twitch.tv, so Dropper never sees your password. Nothing has to 
 a config file.
 
 <p align="center">
-  <img src="docs/readme/tour.gif" width="100%" alt="A walk through Dropper: the overview, the drops with one refused claim, campaigns, live channels and statistics.">
+  <img src="docs/readme/tour.webp" width="100%" alt="A walk through Dropper: the overview, the drops with one refused claim, campaigns, live channels and statistics.">
 </p>
 
 <sub>Seventeen seconds of the real web page. Every game, channel and stream on this page is made up; it is the same simulation the <a href="https://mki002.github.io/dropper-app/demo/">live demo</a> runs in your browser.</sub>
@@ -52,7 +52,7 @@ The claim history shows which of them got each reward.
 ![Claim history with the path that collected each drop, next to the collection of rewards](docs/readme/history.png)
 
 <p align="center">
-  <img src="docs/readme/claim.gif" width="100%" alt="The ring of the current drop closes at 100 %, the drop is claimed, and Dropper starts on the next one.">
+  <img src="docs/readme/claim.webp" width="100%" alt="The ring of the current drop closes at 100 %, the drop is claimed, and Dropper starts on the next one.">
 </p>
 
 ## When Twitch says no, you see why

@@ -24,7 +24,7 @@ a config file.
   <img src="docs/readme/tour.webp" width="100%" alt="A walk through Dropper: the overview, the drops with one refused claim, campaigns, live channels and statistics.">
 </p>
 
-<sub>Seventeen seconds of the real web page. Every game, channel and stream on this page is made up; it is the same simulation the <a href="https://mki002.github.io/dropper-app/demo/">live demo</a> runs in your browser.</sub>
+<sub>A short walk through the real web page. Every game, channel and stream on this page is made up; it is the same simulation the <a href="https://mki002.github.io/dropper-app/demo/">live demo</a> runs in your browser.</sub>
 
 ## It picks the channel, and says why
 

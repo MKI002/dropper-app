@@ -2,9 +2,9 @@
 //   node scripts/readme-media.cjs            everything
 //   node scripts/readme-media.cjs --stills   leave the two clips as they are
 //   node scripts/readme-media.cjs --clips    only the two clips
-// Needs Python 3 (to build the demo site), Node with Playwright and Chromium, and ffmpeg for the
-// clips. The layouts for the banner, the phone line-up and the claim diagram are the HTML files
-// in docs/readme/src.
+// Needs Python 3 (to build the demo site), Node with Playwright and Chromium, and ffmpeg with
+// libwebp for the clips. The layouts for the banner, the phone line-up and the claim diagram are
+// the HTML files in docs/readme/src.
 const { chromium } = require("playwright");
 const { execFileSync } = require("child_process");
 const fs = require("fs");
@@ -54,12 +54,10 @@ const POINTER = () => {
   if (document.body) make(); else document.addEventListener("DOMContentLoaded", make);
 };
 
-async function open(browser, { width, height, scale = 2, mobile = false, pointer = false, alert = true, video = false }) {
+async function open(browser, { width, height, scale = 2, mobile = false, pointer = false, alert = true }) {
   const ctx = await browser.newContext({
     viewport: { width, height }, deviceScaleFactor: scale, locale: "en-GB", isMobile: mobile, hasTouch: mobile,
-    ...(video ? { recordVideo: { dir: WORK, size: { width, height } } } : {}),
   });
-  const born = Date.now();
   await ctx.addInitScript((css) => {
     const add = () => { const s = document.createElement("style"); s.textContent = css; document.head.appendChild(s); };
     if (document.head) add(); else document.addEventListener("DOMContentLoaded", add);
@@ -71,7 +69,7 @@ async function open(browser, { width, height, scale = 2, mobile = false, pointer
   await page.waitForSelector(".now-media img");
   await page.waitForTimeout(2500);
   const go = async (name, wait = 1600) => { await page.evaluate((n) => { location.hash = n; scrollTo(0, 0); }, name); await page.waitForTimeout(wait); };
-  return { ctx, page, go, born };
+  return { ctx, page, go };
 }
 
 // One or more cards with a little of the page around them.
@@ -149,17 +147,61 @@ async function stills(browser) {
   await ctx.close();
 }
 
-function gif(video, out, { from, to, width, crop }) {
-  const cut = crop ? `crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},` : "";
-  const filter = `${cut}fps=12,scale=${width}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=160:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle`;
-  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-ss", String(from), "-to", String(to), "-i", video, "-filter_complex", filter, path.join(OUT, out)]);
+// The clips are filmed at twice the size of the window, frame by frame, and stored as animated
+// WebP. A screen recording at normal size turned into a GIF came out blurry and speckled: a GIF
+// holds 256 colours and has to fake the rest with dots. WebP keeps every colour.
+const FILM = 2; // device pixels per CSS pixel while filming
+const CLIP_WIDTH = 1760; // the README column is about 880 wide, so this is sharp on a 2x screen
+const CLIP_FPS = 20;
+
+// Chromium only hands out frames at the real screen density, not at an emulated one, so the
+// browser that films is started with that density and its pages are opened without one.
+function filmBrowser() {
+  return chromium.launch({ args: [`--force-device-scale-factor=${FILM}`] });
 }
 
-async function clips(browser) {
+async function film(page, { width, height }) {
+  const dir = fs.mkdtempSync(path.join(WORK, "frames-"));
+  const frames = [];
+  const cdp = await page.context().newCDPSession(page);
+  cdp.on("Page.screencastFrame", (e) => {
+    const file = path.join(dir, String(frames.length).padStart(5, "0") + ".jpg");
+    fs.writeFileSync(file, Buffer.from(e.data, "base64"));
+    frames.push({ file, at: e.metadata.timestamp });
+    cdp.send("Page.screencastFrameAck", { sessionId: e.sessionId }).catch(() => {});
+  });
+  await cdp.send("Page.startScreencast", { format: "jpeg", quality: 95, everyNthFrame: 1, maxWidth: width * FILM, maxHeight: height * FILM });
+  return async () => {
+    await page.waitForTimeout(150);
+    await cdp.send("Page.stopScreencast");
+    return frames;
+  };
+}
+
+// Frames arrive only when the page changes, each with its own time, so ffmpeg is told how long
+// every one stays up and evens them out to a steady rate.
+function webp(frames, out, { crop, quality = 90 } = {}) {
+  const list = path.join(path.dirname(frames[0].file), "list.txt");
+  const lines = ["ffconcat version 1.0"];
+  frames.forEach((f, i) => {
+    const next = frames[i + 1];
+    lines.push(`file '${f.file}'`, `duration ${(next ? Math.max(next.at - f.at, 0.001) : 1.2).toFixed(4)}`);
+  });
+  lines.push(`file '${frames[frames.length - 1].file}'`);
+  fs.writeFileSync(list, lines.join("\n") + "\n");
+  const cut = crop ? `crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},` : "";
+  const filter = `${cut}fps=${CLIP_FPS},scale=${CLIP_WIDTH}:-2:flags=lanczos`;
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list, "-vf", filter,
+    "-c:v", "libwebp_anim", "-lossless", "0", "-q:v", String(quality), "-compression_level", "6", "-loop", "0", path.join(OUT, out)]);
+}
+
+async function clips() {
+  const browser = await filmBrowser();
+  const size = { width: 1280, height: 800 };
+
   // A walk through the pages.
-  let s = await open(browser, { width: 1280, height: 800, scale: 1, pointer: true, video: true });
+  let s = await open(browser, { ...size, scale: undefined, pointer: true });
   const { page } = s;
-  const secs = () => (Date.now() - s.born) / 1000;
   const nav = async (key, after) => {
     const b = await page.locator(`nav a[data-key="${key}"]`).first().boundingBox();
     await page.mouse.move(b.x + 60, b.y + b.height / 2, { steps: 18 });
@@ -167,7 +209,7 @@ async function clips(browser) {
     await page.waitForTimeout(after);
   };
   await page.mouse.move(700, 420);
-  const from = secs();
+  let stop = await film(page, size);
   await page.mouse.move(980, 330, { steps: 30 });
   await page.waitForTimeout(1500);
   await nav("drops", 1300);
@@ -182,35 +224,36 @@ async function clips(browser) {
   await page.mouse.move(760, 520, { steps: 25 });
   await page.waitForTimeout(1300);
   await nav("overview", 1800);
-  const to = secs();
-  let video = await page.video().path();
+  webp(await stop(), "tour.webp");
   await s.ctx.close();
-  gif(video, "tour.gif", { from, to, width: 880 });
 
   // The moment a drop is claimed: wait until the one being watched is nearly done, then film
   // the ring closing and the note that it was collected. The window is kept low so that note,
   // which sits in the bottom right corner, lands just under the two cards.
-  s = await open(browser, { width: 1280, height: 610, scale: 1, video: true, alert: false });
+  const low = { width: 1280, height: 610 };
+  s = await open(browser, { ...low, scale: undefined, alert: false });
   const percent = () => s.page.evaluate(() => parseInt((document.querySelector(".drop-card").innerText.match(/(\d+)\s*%/) || [0, 0])[1], 10));
   for (let i = 0; i < 200 && (await percent()) < 94; i++) await s.page.waitForTimeout(500);
-  const start = (Date.now() - s.born) / 1000;
+  stop = await film(s.page, low);
   await s.page.waitForSelector("#toasts .toast", { timeout: 60000 });
   await s.page.waitForTimeout(4200);
-  const end = (Date.now() - s.born) / 1000;
+  const frames = await stop();
   const box = await s.page.evaluate(() => { const b = document.querySelector("main > .grid.cols-12").getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; });
-  video = await s.page.video().path();
   await s.ctx.close();
   const even = (n) => 2 * Math.round(n / 2);
-  gif(video, "claim.gif", { from: start, to: end, width: 880, crop: { x: even(box.x - 20), y: even(box.y - 20), w: even(box.w + 40), h: even(610 - (box.y - 20)) } });
+  webp(frames, "claim.webp", { crop: { x: even((box.x - 20) * FILM), y: even((box.y - 20) * FILM), w: even((box.w + 40) * FILM), h: even((low.height - (box.y - 20)) * FILM) } });
+  await browser.close();
 }
 
 (async () => {
   execFileSync("python3", [path.join(ROOT, "site", "build.py")], { stdio: "inherit" });
   fs.mkdirSync(RAW, { recursive: true });
-  const browser = await chromium.launch();
-  if (!process.argv.includes("--clips")) await stills(browser);
-  if (!process.argv.includes("--stills")) await clips(browser);
-  await browser.close();
+  if (!process.argv.includes("--clips")) {
+    const browser = await chromium.launch();
+    await stills(browser);
+    await browser.close();
+  }
+  if (!process.argv.includes("--stills")) await clips();
   fs.rmSync(WORK, { recursive: true, force: true });
   console.log("wrote " + OUT);
 })().catch((e) => { console.error(e); process.exit(1); });

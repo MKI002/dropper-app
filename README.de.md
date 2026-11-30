@@ -24,7 +24,7 @@ nie, und eine Config-Datei muss niemand bearbeiten.
   <img src="docs/readme/tour.webp" width="100%" alt="Ein Rundgang durch Dropper: Übersicht, Drops mit einem abgelehnten Claim, Kampagnen, Live-Channels und Statistik.">
 </p>
 
-<sub>Siebzehn Sekunden der echten Weboberfläche. Alle Spiele, Channels und Streams auf dieser Seite sind erfunden; es ist dieselbe Simulation, die in der <a href="https://mki002.github.io/dropper-app/demo/">Live-Demo</a> in deinem Browser läuft. Die Bilder zeigen die englische Oberfläche, Deutsch ist eine von 12 Sprachen.</sub>
+<sub>Ein kurzer Rundgang durch die echte Weboberfläche. Alle Spiele, Channels und Streams auf dieser Seite sind erfunden; es ist dieselbe Simulation, die in der <a href="https://mki002.github.io/dropper-app/demo/">Live-Demo</a> in deinem Browser läuft. Die Bilder zeigen die englische Oberfläche, Deutsch ist eine von 12 Sprachen.</sub>
 
 ## Es sucht den Channel aus und sagt, warum
 

@@ -324,3 +324,74 @@ async def test_watch_time_follows_real_time_not_wakeups(miner, monkeypatch):
     elapsed = clock[0] - 1000.0
     assert miner.session_watch_minutes <= elapsed // 60
     assert miner.session_watch_minutes >= elapsed // 60 - 1
+
+
+async def test_progress_poll_honours_claim_backoff(miner):
+    """The minute-by-minute progress check must not retry a failed claim before its backoff ends."""
+    fast(miner)
+    base = campaign("c1", 1, "Pokemon", [drop("d1", 30, [benefit("b", "Haunter")])])
+    progress = {"id": "c1", "timeBasedDrops": [drop("d1", 30, [benefit("b", "Haunter")], current=30)]}
+    setup_twitch(miner, [base], inventory=[progress])
+    await miner.fetch_campaigns()
+    attempts = []
+    miner.client.handlers["ClaimDrop"] = lambda v: attempts.append(v) or {"data": {"claimDropRewards": None}}
+    miner.client.handlers["CurrentDrop"] = {"data": {"currentUser": {"dropCurrentSession": {
+        "dropID": "d1", "currentMinutesWatched": 30}}}}
+    assert await miner.claim_drop(miner.drops["d1"], method="progress") is False
+    tried = len(attempts)
+    d = miner.drops["d1"]
+    assert d.claim_retry_at is not None and d.claim_error == "empty response"
+    for _ in range(10):  # ten progress polls, a minute apart in real life
+        miner._apply_progress("d1", 30)
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+    assert len(attempts) == tried
+    assert d.claim_attempts == 1
+
+
+async def test_empty_claim_response_checks_inventory(miner):
+    """An empty claim answer for a drop the inventory shows as claimed counts as claimed."""
+    fast(miner)
+    base = campaign("c1", 1, "Pokemon", [drop("d1", 30, [benefit("b", "Haunter")])])
+    progress = {"id": "c1", "timeBasedDrops": [drop("d1", 30, [benefit("b", "Haunter")], current=30)]}
+    setup_twitch(miner, [base], inventory=[progress])
+    await miner.fetch_campaigns()
+    progress["timeBasedDrops"][0]["self"]["isClaimed"] = True  # Twitch claimed it in the meantime
+    miner.client.handlers["ClaimDrop"] = {"data": {"claimDropRewards": None}}
+    assert await miner.claim_drop(miner.drops["d1"], method="sweep") is True
+    d = miner.drops["d1"]
+    assert d.is_claimed and d.claim_error == "" and d.claim_retry_at is None
+    assert miner.stats.recent_claims()[0]["success"] == 1
+
+
+async def test_fatal_claim_failure_gives_up(miner):
+    """A claim Twitch keeps refusing stops being retried automatically; the button still works."""
+    from dropper import miner as miner_module
+
+    fast(miner)
+    base = campaign("c1", 1, "Pokemon", [drop("d1", 30, [benefit("b", "Haunter")])])
+    progress = {"id": "c1", "timeBasedDrops": [drop("d1", 30, [benefit("b", "Haunter")], current=30)]}
+    setup_twitch(miner, [base], inventory=[progress])
+    await miner.fetch_campaigns()
+    attempts = []
+    miner.client.handlers["ClaimDrop"] = lambda v: attempts.append(v) or {"data": {"claimDropRewards": None}}
+    d = miner.drops["d1"]
+    for _ in range(miner_module.CLAIM_MAX_FATAL_ATTEMPTS):
+        d.claim_retry_at = None  # pretend the backoff ran out
+        assert await miner.claim_all_ready("sweep") == 0
+    assert d.claim_gave_up and d.claim_retry_at is None
+    assert d.claim_attempts == miner_module.CLAIM_MAX_FATAL_ATTEMPTS
+    tried = len(attempts)
+    assert await miner.claim_all_ready("sweep") == 0
+    miner._apply_progress("d1", 30)
+    await asyncio.sleep(0)
+    assert len(attempts) == tried  # no automatic attempts any more
+    assert len(miner.stats.recent_claims()) == miner_module.CLAIM_MAX_FATAL_ATTEMPTS
+
+    await miner.fetch_campaigns()  # survives a refresh
+    d = miner.drops["d1"]
+    assert d.claim_gave_up
+
+    miner.client.handlers["ClaimDrop"] = {"data": {"claimDropRewards": {"status": "ELIGIBLE_FOR_ALL"}}}
+    assert await miner.claim_drop(d, method="manual") is True
+    assert d.is_claimed and not d.claim_gave_up

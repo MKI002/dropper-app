@@ -111,6 +111,7 @@ class Drop:
     claim_attempts: int = 0
     claim_error: str = ""
     claim_retry_at: datetime | None = None
+    claim_gave_up: bool = False  # Twitch kept refusing the claim: no more automatic attempts, the button still works
 
     @classmethod
     def from_gql(cls, campaign: Campaign, data: JsonType, claimed_benefits: dict[str, datetime]) -> Drop:
@@ -229,6 +230,7 @@ class Drop:
             "claim_error": self.claim_error,
             "claim_attempts": self.claim_attempts,
             "claim_retry_at": self.claim_retry_at.isoformat() if self.claim_retry_at else None,
+            "claim_gave_up": self.claim_gave_up,
             "needs_link": self.needs_link,
             "rewards": self.rewards,
             "benefits": [b.__dict__ for b in self.benefits],

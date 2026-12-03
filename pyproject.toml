@@ -1,6 +1,6 @@
 [project]
 name = "dropper"
-version = "2.5.0"
+version = "2.5.1"
 description = "Twitch drops farmer with web UI"
 requires-python = ">=3.11"
 

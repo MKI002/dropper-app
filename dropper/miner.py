@@ -34,6 +34,9 @@ STALL_MINUTES = 12  # no progress for this long -> try another channel
 COOLDOWN_MINUTES = 30  # how long a stalled channel is skipped
 CLAIM_ATTEMPTS = 3
 CLAIM_BACKOFF_MINUTES = (5, 10, 20, 40, 60)  # wait between sweeps after failed claims
+# automatic attempts after which a drop that Twitch keeps refusing outright ("fatal") is left alone;
+# network trouble and other non-fatal errors keep retrying every CLAIM_BACKOFF_MINUTES[-1] minutes
+CLAIM_MAX_FATAL_ATTEMPTS = 6
 CATALOG_MAX_AGE = 600  # seconds the public campaign catalog is reused before it is read again
 SCOUT_CHANNELS_PER_GAME = 10  # live channels asked for the drops of campaigns we only know by name
 LOOKUP_TIMEOUT = 8  # seconds a game lookup from the web UI may take
@@ -467,8 +470,10 @@ class Miner:
                 drop.claim_attempts = previous.claim_attempts
                 drop.claim_error = previous.claim_error
                 drop.claim_retry_at = previous.claim_retry_at
+                drop.claim_gave_up = previous.claim_gave_up
                 if drop.campaign.linked != previous.campaign.linked or drop.claim_id != previous.claim_id:
-                    drop.claim_retry_at = None  # account linked or new claim id: try again right away
+                    # account linked or new claim id: try again right away
+                    drop.claim_retry_at, drop.claim_gave_up = None, False
 
     # ------------------------------------------------------------------ games
     async def resolve_watched(self) -> None:
@@ -603,18 +608,30 @@ class Miner:
         claimed = 0
         now = utcnow()
         for drop in list(self.drops.values()):
-            if drop.claimable() and not (drop.claim_retry_at and drop.claim_retry_at > now):
+            if drop.claimable() and self._claim_due(drop, now):
                 if claimed:
                     await asyncio.sleep(self.retry_delay)  # space out bulk claims like the site does
                 if await self.claim_drop(drop, method=method):
                     claimed += 1
         return claimed
 
+    @staticmethod
+    def _claim_due(drop: Drop, now: datetime | None = None) -> bool:
+        """An automatic claim may be tried: not given up on and no backoff running."""
+        if drop.claim_gave_up:
+            return False
+        return not (drop.claim_retry_at and drop.claim_retry_at > (now or utcnow()))
+
     async def claim_drop(self, drop: Drop, *, instance_id: str | None = None, method: str = "auto") -> bool:
-        """Claims a drop, trying every claim id we know, with retries. Returns success."""
+        """Claims a drop, trying every claim id we know, with retries. Returns success.
+
+        Automatic claims (every method but "manual") respect the backoff after a failed claim, whoever
+        triggers them: the sweep, the progress poll every minute or PubSub."""
         if drop.is_claimed:
             return True
         if drop.id in self._claiming:
+            return False
+        if method != "manual" and not self._claim_due(drop):
             return False
         self._claiming.add(drop.id)
         try:
@@ -632,21 +649,50 @@ class Miner:
                         drop.claim_id = claim_id
                         drop.current_minutes = drop.required_minutes
                         drop.claim_attempts, drop.claim_error, drop.claim_retry_at = 0, "", None
+                        drop.claim_gave_up = False
                         self._record_claim(drop, method, True, detail)
                         return True
                     if detail.startswith("fatal"):
                         break  # this claim id is invalid, try the next one
                     await asyncio.sleep(self.retry_delay * (attempt + 1) ** 2)
+            if "empty response" in detail and await self._claimed_per_inventory(drop):
+                # Twitch answers a claim of an already claimed (or otherwise used up) drop instance
+                # with an empty result; the inventory tells whether the reward reached the account
+                drop.is_claimed = True
+                drop.current_minutes = drop.required_minutes
+                drop.claim_attempts, drop.claim_error, drop.claim_retry_at = 0, "", None
+                self._record_claim(drop, method, True, "already claimed (inventory)")
+                return True
             drop.claim_attempts += 1
             drop.claim_error = detail.removeprefix("fatal: ") or "unknown error"
+            fatal = detail.startswith("fatal")
+            self._record_claim(drop, method, False, detail)
+            link = ", game account not linked" if drop.needs_link else ""
+            if method != "manual" and fatal and drop.claim_attempts >= CLAIM_MAX_FATAL_ATTEMPTS:
+                drop.claim_gave_up, drop.claim_retry_at = True, None
+                logger.error("Claim failed: %s (%s)%s, giving up after %d attempts; "
+                             "the Claim button in the web UI still tries again",
+                             drop.rewards, detail, link, drop.claim_attempts)
+                return False
             backoff = CLAIM_BACKOFF_MINUTES[min(drop.claim_attempts, len(CLAIM_BACKOFF_MINUTES)) - 1]
             drop.claim_retry_at = utcnow() + timedelta(minutes=backoff)
-            self._record_claim(drop, method, False, detail)
-            logger.error("Claim failed: %s (%s)%s, next attempt in %d minutes", drop.rewards, detail,
-                         ", game account not linked" if drop.needs_link else "", backoff)
+            logger.error("Claim failed: %s (%s)%s, next attempt in %d minutes", drop.rewards, detail, link, backoff)
             return False
         finally:
             self._claiming.discard(drop.id)
+
+    async def _claimed_per_inventory(self, drop: Drop) -> bool:
+        """Reads the inventory again and tells whether it shows the drop as claimed."""
+        try:
+            in_progress, awarded = await self.fetch_inventory()
+        except TwitchError as exc:
+            logger.debug("Inventory check after a failed claim failed: %s", exc)
+            return False
+        for data in (in_progress.get(drop.campaign.id) or {}).get("timeBasedDrops") or []:
+            if data.get("id") == drop.id:
+                return bool((data.get("self") or {}).get("isClaimed"))
+        stamps = [awarded[b.id] for b in drop.benefits if b.id in awarded]
+        return bool(stamps) and len(stamps) == len(drop.benefits) and all(s >= drop.starts_at for s in stamps)
 
     async def _claim_request(self, claim_id: str) -> tuple[bool, str]:
         try:
@@ -1276,8 +1322,10 @@ class Miner:
                 self._apply_progress(drop.id, int(data.get("current_progress_min") or 0))
             elif kind == "drop-claim" and drop is not None:
                 drop.current_minutes = max(drop.current_minutes, drop.required_minutes)
-                drop.claim_id = data.get("drop_instance_id") or drop.claim_id
-                drop.claim_retry_at = None
+                instance = data.get("drop_instance_id")
+                if instance and instance != drop.claim_id:
+                    drop.claim_retry_at, drop.claim_gave_up = None, False  # a new claim id is worth a try
+                drop.claim_id = instance or drop.claim_id
                 if self.settings.auto_claim:
                     await self._claim_and_continue(drop, data.get("drop_instance_id"), "pubsub")
                 else:
